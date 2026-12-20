@@ -632,6 +632,28 @@ describe("Manual tests", () => {
         [-180, 1],
       ],
     };
+    const wrappedWestBoundary = {
+      type: "LineString" as const,
+      coordinates: [
+        [-540, 0],
+        [-540, 1],
+      ],
+    };
     expect(toGeohashes(westBoundary, { precision: 3 })).toEqual(["800"]);
+    expect(toGeohashes(wrappedWestBoundary, { precision: 3 })).toEqual(
+      toGeohashes(westBoundary, { precision: 3 }),
+    );
+    expect(
+      sorted(toGeohashes(wrappedWestBoundary, { precision: 3, hashMode: "envelope" })),
+    ).toEqual(sorted(toGeohashes(westBoundary, { precision: 3, hashMode: "envelope" })));
+  });
+
+  test("point geometries wrap longitudes outside [-180, 180) consistently", () => {
+    expect(toGeohashes({ type: "Point", coordinates: [181, 0] }, { precision: 3 })).toEqual(
+      toGeohashes({ type: "Point", coordinates: [-179, 0] }, { precision: 3 }),
+    );
+    expect(toGeohashes({ type: "Point", coordinates: [-540, 0] }, { precision: 3 })).toEqual(
+      toGeohashes({ type: "Point", coordinates: [-180, 0] }, { precision: 3 }),
+    );
   });
 });

@@ -196,7 +196,7 @@ export function lineCells(line: Position[], grid: GeohashGrid, visit: CellVisito
         xa = ax + (bx - ax) * ta;
         xb = ax + (bx - ax) * tb;
       }
-      const [colLo, colHi] = span(Math.min(xa, xb), Math.max(xa, xb), columnAt);
+      const [colLo, colHi] = span(Math.min(xa, xb), Math.max(xa, xb), (x) => columnAt(grid, x));
       for (let c = colLo; c <= colHi; c++) {
         visit(wrapColumn(grid, c), r);
       }
