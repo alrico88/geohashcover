@@ -26,11 +26,26 @@
     "url": "git+https://github.com/alrico88/geohashcover.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -39,12 +54,12 @@
   "scripts": {
     "build": "vp pack",
     "dev": "vp pack --watch",
-    "test": "vp test",
+    "test": "vp test run",
     "coverage": "vp test run --coverage",
     "fixtures": "node tests/generateReference.ts",
     "check": "vp check",
-    "prepublishOnly": "vp run build",
-    "prepare": "vp config"
+    "fix": "vp check --fix",
+    "prepublishOnly": "vp run build"
   },
   "dependencies": {
     "math-helper-functions": "^4.0.0",
@@ -58,15 +73,18 @@
     "@types/geojson": "^7946.0.16",
     "@types/ngeohash": "^0.6.8",
     "@types/node": "^25.6.2",
-    "@typescript/native-preview": "7.0.0-dev.20260509.2",
-    "@vitest/coverage-v8": "catalog:",
+    "@vitest/coverage-v8": "5.1.2",
     "bumpp": "^11.1.0",
-    "typescript": "^6.0.3",
-    "vite-plus": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "^7.1.2",
+    "vite-plus": "1.11.1",
+    "vitest": "5.1.2"
   },
-  "packageManager": "pnpm@11.1.1",
-  "inlinedDependencies": {
-    "@types/geojson": "7946.0.16"
-  }
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.5.0"
 }

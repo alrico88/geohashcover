@@ -2,37 +2,43 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: Check and test
+  check:
+    name: Build, check, and test
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v4
         with:
-          version: 11.1.1
-          run_install: false
+          persist-credentials: false
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: pnpm
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
-      - name: Lint and typecheck
-        run: pnpm check
+      - name: Check (lint, format, typecheck)
+        run: bun run check
 
-      - name: Run tests
-        run: pnpm test
+      - name: Run tests with coverage
+        run: bun run coverage
+
+      - name: Build (ESM + CJS)
+        run: bun run build

@@ -5,6 +5,8 @@ import ngeohash from "ngeohash";
 
 import { toGeohashes } from "../src/index.ts";
 import { resolveOptions, shapeToGeohashes } from "../src/core.ts";
+import { createGrid } from "../src/grid.ts";
+import { lineCells } from "../src/scanline.ts";
 import * as geojsonExamples from "./geojsonExamples.ts";
 import { berlinPolygon, sorted } from "./helpers.ts";
 
@@ -525,5 +527,57 @@ describe("Manual tests", () => {
     expect(sorted(toGeohashes(shifted, { precision: 3 }))).toEqual(
       sorted(toGeohashes(canonical, { precision: 3 })),
     );
+  });
+
+  test("polygon rows outside latitude range are skipped", () => {
+    const outOfRange = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 89],
+          [1, 89],
+          [1, 95],
+          [0, 95],
+          [0, 89],
+        ],
+      ],
+    };
+    const clamped = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 89],
+          [1, 89],
+          [1, 90],
+          [0, 90],
+          [0, 89],
+        ],
+      ],
+    };
+    expect(sorted(toGeohashes(outOfRange, { precision: 3 }))).toEqual(
+      sorted(toGeohashes(clamped, { precision: 3 })),
+    );
+  });
+
+  test("flat degenerate polygon with empty scanline rows returns []", () => {
+    const flat = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 0.5],
+          [1, 0.5],
+          [0, 0.5],
+        ],
+      ],
+    };
+    expect(toGeohashes(flat, { precision: 3 })).toEqual([]);
+  });
+
+  test("lineCells ignores empty lines", () => {
+    const visited: string[] = [];
+    lineCells([], createGrid(4), (col, row) => {
+      visited.push(`${col}:${row}`);
+    });
+    expect(visited).toEqual([]);
   });
 });
