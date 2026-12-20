@@ -35,9 +35,21 @@ export function gridY(grid: GeohashGrid, lat: number): number {
   return (lat + 90) / grid.cellHeight;
 }
 
-/** Column holding `x`, matching ngeohash: a point on a boundary belongs to the western cell. */
+/** Wraps a longitude into `[-180, 180)`. */
+export function wrapLongitude(lon: number): number {
+  return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
+/** Unwrapped column holding `x`, matching ngeohash: a point on a boundary belongs to the western cell (with -180° and its negative 360° wraps in column 0). */
 export function columnAt(grid: GeohashGrid, x: number): number {
-  return Math.min(grid.maxColumn, Math.max(0, Math.ceil(x) - 1));
+  const colCount = grid.maxColumn + 1;
+  return x <= 0 && x % colCount === 0 ? x : Math.ceil(x) - 1;
+}
+
+/** Wraps an unwrapped column index into `[0, grid.maxColumn]`. */
+export function wrapColumn(grid: GeohashGrid, column: number): number {
+  const colCount = grid.maxColumn + 1;
+  return ((column % colCount) + colCount) % colCount;
 }
 
 /** Row holding `y`, matching ngeohash: a point on a boundary belongs to the southern cell. */

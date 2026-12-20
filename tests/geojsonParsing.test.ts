@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vite-plus/test";
-import type { Polygon } from "geojson";
+import type { GeoJSON, Polygon } from "geojson";
 
 import { extractCoordinatesFromGeoJSON } from "../src/geo.ts";
 import * as geojsonExamples from "./geojsonExamples.ts";
@@ -65,6 +65,23 @@ describe("Test GeoJSON parsing", () => {
     const gc = geojsonExamples.GeometryCollection();
     const a = extractCoordinatesFromGeoJSON(gc);
     expect(a).toHaveLength(2);
+  });
+
+  test("Feature with null geometry returns empty array", () => {
+    const a = extractCoordinatesFromGeoJSON({
+      type: "Feature",
+      geometry: null,
+      properties: {},
+    } as unknown as GeoJSON);
+    expect(a).toEqual([]);
+  });
+
+  test("Empty MultiPolygon returns empty array", () => {
+    const a = extractCoordinatesFromGeoJSON({
+      type: "MultiPolygon",
+      coordinates: [],
+    });
+    expect(a).toEqual([]);
   });
 });
 

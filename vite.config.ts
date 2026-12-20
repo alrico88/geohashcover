@@ -4,19 +4,22 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  pack: {
-    dts: {
-      generator: "tsgo",
-    },
-    exports: true,
-  },
+  fmt: {},
   lint: {
+    ignorePatterns: ["dist/**", "coverage/**"],
     options: {
       typeAware: true,
       typeCheck: true,
     },
   },
-  fmt: {},
+  pack: {
+    entry: ["src/index.ts"],
+    format: ["esm", "cjs"],
+    dts: {
+      generator: "tsgo",
+    },
+    clean: true,
+  },
   test: {
     include: ["tests/**/*.test.ts"],
     coverage: {

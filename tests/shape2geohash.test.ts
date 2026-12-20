@@ -1,9 +1,12 @@
 /* eslint-disable no-loss-of-precision */
 import { describe, test, expect } from "vite-plus/test";
+import type { GeoJSON } from "geojson";
 import ngeohash from "ngeohash";
 
 import { toGeohashes } from "../src/index.ts";
 import { resolveOptions, shapeToGeohashes } from "../src/core.ts";
+import { createGrid } from "../src/grid.ts";
+import { lineCells } from "../src/scanline.ts";
 import * as geojsonExamples from "./geojsonExamples.ts";
 import { berlinPolygon, sorted } from "./helpers.ts";
 
@@ -461,5 +464,196 @@ describe("Manual tests", () => {
     const geohashes = shapeToGeohashes([13.32165, 52.5125], resolveOptions({ precision: 7 }));
     expect(geohashes).toHaveLength(1);
     expect(geohashes[0]).toBe("u336xps");
+  });
+
+  test("empty geometries and null-geometry Feature return []", () => {
+    expect(toGeohashes({ type: "LineString", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "Polygon", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "Polygon", coordinates: [[]] })).toEqual([]);
+    expect(toGeohashes({ type: "Polygon", coordinates: [[]] }, { hashMode: "envelope" })).toEqual(
+      [],
+    );
+    expect(toGeohashes({ type: "Point", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "MultiLineString", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "MultiLineString", coordinates: [[]] })).toEqual([]);
+    expect(toGeohashes({ type: "MultiPolygon", coordinates: [] })).toEqual([]);
+    expect(
+      toGeohashes({ type: "Feature", geometry: null, properties: {} } as unknown as GeoJSON),
+    ).toEqual([]);
+  });
+
+  test("unclosed polygon ring matches closed polygon ring", () => {
+    const closed = [
+      [
+        [13.331187, 52.49439],
+        [13.371699, 52.509027],
+        [13.4245712, 52.50401228],
+        [13.41221166, 52.457175],
+        [13.3414871, 52.4504801],
+        [13.331187, 52.49439],
+      ],
+    ];
+    const unclosed = [closed[0].slice(0, -1)];
+    expect(
+      sorted(toGeohashes({ type: "Polygon", coordinates: unclosed }, { precision: 5 })),
+    ).toEqual(sorted(toGeohashes({ type: "Polygon", coordinates: closed }, { precision: 5 })));
+  });
+
+  test("polygon with longitudes outside [-180, 180] wraps cleanly", () => {
+    const shifted = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [185, 10],
+          [186, 10],
+          [186, 11],
+          [185, 11],
+          [185, 10],
+        ],
+      ],
+    };
+    const canonical = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [-175, 10],
+          [-174, 10],
+          [-174, 11],
+          [-175, 11],
+          [-175, 10],
+        ],
+      ],
+    };
+    expect(sorted(toGeohashes(shifted, { precision: 3 }))).toEqual(
+      sorted(toGeohashes(canonical, { precision: 3 })),
+    );
+  });
+
+  test("polygon rows outside latitude range are skipped", () => {
+    const outOfRange = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 89],
+          [1, 89],
+          [1, 95],
+          [0, 95],
+          [0, 89],
+        ],
+      ],
+    };
+    const clamped = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 89],
+          [1, 89],
+          [1, 90],
+          [0, 90],
+          [0, 89],
+        ],
+      ],
+    };
+    expect(sorted(toGeohashes(outOfRange, { precision: 3 }))).toEqual(
+      sorted(toGeohashes(clamped, { precision: 3 })),
+    );
+  });
+
+  test("flat degenerate polygon with empty scanline rows returns []", () => {
+    const flat = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 0.5],
+          [1, 0.5],
+          [0, 0.5],
+        ],
+      ],
+    };
+    expect(toGeohashes(flat, { precision: 3 })).toEqual([]);
+  });
+
+  test("lineCells ignores empty lines", () => {
+    const visited: string[] = [];
+    lineCells([], createGrid(4), (col, row) => {
+      visited.push(`${col}:${row}`);
+    });
+    expect(visited).toEqual([]);
+  });
+
+  test("vertical and horizontal lines with longitudes outside [-180, 180] wrap consistently in intersect and envelope modes", () => {
+    const shiftedVertical = {
+      type: "LineString" as const,
+      coordinates: [
+        [181, 0],
+        [181, 1],
+      ],
+    };
+    const canonicalVertical = {
+      type: "LineString" as const,
+      coordinates: [
+        [-179, 0],
+        [-179, 1],
+      ],
+    };
+    expect(toGeohashes(shiftedVertical, { precision: 3 })).toEqual(["800"]);
+    expect(toGeohashes(shiftedVertical, { precision: 3 })).toEqual(
+      toGeohashes(canonicalVertical, { precision: 3 }),
+    );
+    expect(sorted(toGeohashes(shiftedVertical, { precision: 3, hashMode: "envelope" }))).toEqual(
+      sorted(toGeohashes(canonicalVertical, { precision: 3, hashMode: "envelope" })),
+    );
+
+    const shiftedHorizontal = {
+      type: "LineString" as const,
+      coordinates: [
+        [181, 0],
+        [182, 0],
+      ],
+    };
+    const canonicalHorizontal = {
+      type: "LineString" as const,
+      coordinates: [
+        [-179, 0],
+        [-178, 0],
+      ],
+    };
+    expect(sorted(toGeohashes(shiftedHorizontal, { precision: 3 }))).toEqual(
+      sorted(toGeohashes(canonicalHorizontal, { precision: 3 })),
+    );
+    expect(sorted(toGeohashes(shiftedHorizontal, { precision: 3, hashMode: "envelope" }))).toEqual(
+      sorted(toGeohashes(canonicalHorizontal, { precision: 3, hashMode: "envelope" })),
+    );
+
+    const westBoundary = {
+      type: "LineString" as const,
+      coordinates: [
+        [-180, 0],
+        [-180, 1],
+      ],
+    };
+    const wrappedWestBoundary = {
+      type: "LineString" as const,
+      coordinates: [
+        [-540, 0],
+        [-540, 1],
+      ],
+    };
+    expect(toGeohashes(westBoundary, { precision: 3 })).toEqual(["800"]);
+    expect(toGeohashes(wrappedWestBoundary, { precision: 3 })).toEqual(
+      toGeohashes(westBoundary, { precision: 3 }),
+    );
+    expect(
+      sorted(toGeohashes(wrappedWestBoundary, { precision: 3, hashMode: "envelope" })),
+    ).toEqual(sorted(toGeohashes(westBoundary, { precision: 3, hashMode: "envelope" })));
+  });
+
+  test("point geometries wrap longitudes outside [-180, 180) consistently", () => {
+    expect(toGeohashes({ type: "Point", coordinates: [181, 0] }, { precision: 3 })).toEqual(
+      toGeohashes({ type: "Point", coordinates: [-179, 0] }, { precision: 3 }),
+    );
+    expect(toGeohashes({ type: "Point", coordinates: [-540, 0] }, { precision: 3 })).toEqual(
+      toGeohashes({ type: "Point", coordinates: [-180, 0] }, { precision: 3 }),
+    );
   });
 });

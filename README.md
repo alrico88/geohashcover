@@ -9,7 +9,7 @@ Fork of [shape2geohash](https://github.com/marcelreppi/shape2geohash) by Marcel 
 - **TypeScript** — full type safety with strict mode
 - **Scanline rasterizer** — exact per-cell coverage, no turf dependency
 - **No streams** — Removed streams support
-- **ESM-only** — no CJS build
+- **Dual ESM + CJS** — ships both ESM and CommonJS builds with TypeScript declarations
 
 ## Install
 
@@ -123,9 +123,11 @@ Geohashes of one precision form a regular longitude/latitude grid. For each poly
 
 ## Development
 
+Use Bun 1.5.0 (pinned in `package.json`).
+
 ```bash
-vp install
-vp test
-vp check
-vp pack
+bun install --frozen-lockfile
+bun run check
+bun run coverage
+bun run build
 ```

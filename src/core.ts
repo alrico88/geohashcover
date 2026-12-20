@@ -2,7 +2,16 @@ import { calcDomain } from "math-helper-functions";
 import ngeohash from "ngeohash";
 
 import { isPoint, isLine } from "./geo.js";
-import { cellHash, columnAt, createGrid, gridX, gridY, rowAt } from "./grid.js";
+import {
+  cellHash,
+  columnAt,
+  createGrid,
+  gridX,
+  gridY,
+  rowAt,
+  wrapColumn,
+  wrapLongitude,
+} from "./grid.js";
 import type { GeohashGrid } from "./grid.js";
 import { lineCells, polygonCoverage } from "./scanline.js";
 import type { CellVisitor, Position } from "./scanline.js";
@@ -39,9 +48,13 @@ export function shapeToGeohashes(
   options: ResolvedOptions,
   grid: GeohashGrid = createGrid(options.precision),
 ): string[] {
+  if (coordinates.length === 0) {
+    return [];
+  }
+
   if (isPoint(coordinates)) {
     const [lon, lat] = coordinates as Position;
-    return [ngeohash.encode(lat, lon, options.precision)];
+    return [ngeohash.encode(lat, wrapLongitude(lon), options.precision)];
   }
 
   const hashes = new Set<string>();
@@ -76,16 +89,20 @@ function keepCell(coverage: number, { hashMode, minIntersect }: ResolvedOptions)
 }
 
 function envelopeCells(coordinates: unknown[], grid: GeohashGrid, add: CellVisitor): void {
-  const positions = (isLine(coordinates) ? coordinates : coordinates[0]) as Position[];
+  const positions = (isLine(coordinates) ? coordinates : coordinates[0]) as Position[] | undefined;
+  if (!positions || positions.length === 0) {
+    return;
+  }
 
   const [minLon, maxLon] = calcDomain(positions, "0");
   const [minLat, maxLat] = calcDomain(positions, "1");
 
-  const columnEnd = columnAt(grid, gridX(grid, maxLon));
+  const colStart = columnAt(grid, gridX(grid, minLon));
+  const colEnd = Math.min(columnAt(grid, gridX(grid, maxLon)), colStart + grid.maxColumn);
   const rowEnd = rowAt(grid, gridY(grid, maxLat));
   for (let row = rowAt(grid, gridY(grid, minLat)); row <= rowEnd; row++) {
-    for (let column = columnAt(grid, gridX(grid, minLon)); column <= columnEnd; column++) {
-      add(column, row);
+    for (let column = colStart; column <= colEnd; column++) {
+      add(wrapColumn(grid, column), row);
     }
   }
 }

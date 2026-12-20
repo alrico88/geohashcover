@@ -1,6 +1,6 @@
 import { calcDomain } from "math-helper-functions";
 
-import { columnAt, gridX, gridY, rowAt } from "./grid.js";
+import { columnAt, gridX, gridY, rowAt, wrapColumn } from "./grid.js";
 import type { GeohashGrid } from "./grid.js";
 
 export type Position = [number, number];
@@ -127,12 +127,12 @@ export function polygonCoverage(
     // Exterior and holes must wind in opposite directions so holes subtract.
     const wanted = index === 0 ? 1 : -1;
     const sign = Math.sign(signedArea(ring)) === wanted ? 1 : -1;
-    for (let i = 1; i < ring.length; i++) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       accumulateEdge(
         rows,
         sign,
-        ring[i - 1][0] - column0,
-        ring[i - 1][1] - row0,
+        ring[j][0] - column0,
+        ring[j][1] - row0,
         ring[i][0] - column0,
         ring[i][1] - row0,
       );
@@ -140,6 +140,10 @@ export function polygonCoverage(
   });
 
   for (let r = 0; r < rowCount; r++) {
+    const rawRow = row0 + r;
+    if (rawRow < 0 || rawRow > grid.maxRow) {
+      continue;
+    }
     const row = rows[r];
     if (row.size === 0) {
       continue;
@@ -155,7 +159,7 @@ export function polygonCoverage(
       // Between two recorded deltas the running sum, and so the coverage, is constant.
       const end = Math.min(columns, k + 1 < keys.length ? keys[k + 1] : keys[k] + 1);
       for (let c = keys[k]; c < end; c++) {
-        visit(column0 + c, row0 + r, coverage >= 1 - EPSILON ? 1 : coverage);
+        visit(wrapColumn(grid, column0 + c), rawRow, coverage >= 1 - EPSILON ? 1 : coverage);
       }
     }
   }
@@ -172,6 +176,9 @@ function span(lo: number, hi: number, cellOf: (v: number) => number): [number, n
 
 /** Visits every cell whose interior the line passes through (cells may repeat at vertices). */
 export function lineCells(line: Position[], grid: GeohashGrid, visit: CellVisitor): void {
+  if (line.length === 0) {
+    return;
+  }
   // A single-position line is treated as a zero-length segment.
   const segments = Math.max(1, line.length - 1);
   for (let i = 0; i < segments; i++) {
@@ -190,8 +197,8 @@ export function lineCells(line: Position[], grid: GeohashGrid, visit: CellVisito
         xb = ax + (bx - ax) * tb;
       }
       const [colLo, colHi] = span(Math.min(xa, xb), Math.max(xa, xb), (x) => columnAt(grid, x));
-      for (let c = Math.max(0, colLo); c <= Math.min(grid.maxColumn, colHi); c++) {
-        visit(c, r);
+      for (let c = colLo; c <= colHi; c++) {
+        visit(wrapColumn(grid, c), r);
       }
     }
   }
