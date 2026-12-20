@@ -5,11 +5,12 @@ export function isMulti(coordinates: unknown[]): boolean {
 }
 
 export function isLine(coordinates: unknown[]): boolean {
-  return !Array.isArray((coordinates[0] as any)?.[0]);
+  const first = coordinates[0];
+  return Array.isArray(first) && first.length > 0 && !Array.isArray(first[0]);
 }
 
 export function isPoint(coordinates: unknown[]): boolean {
-  return !Array.isArray(coordinates[0]);
+  return coordinates.length > 0 && !Array.isArray(coordinates[0]);
 }
 
 function hasCoordinates(type: string): boolean {
@@ -46,8 +47,11 @@ export function extractCoordinatesFromGeoJSON(geoJSON: GeoJSON): unknown[][] {
       }
       break;
     case "Feature":
-      if (!geoJSON.geometry) {
+      if (!("geometry" in geoJSON) || geoJSON.geometry === undefined) {
         throw new Error("GeoJSON Error: Feature is missing geometry property");
+      }
+      if (geoJSON.geometry === null) {
+        break;
       }
       result.push(...extractCoordinatesFromGeoJSON(geoJSON.geometry));
       break;
@@ -55,7 +59,7 @@ export function extractCoordinatesFromGeoJSON(geoJSON: GeoJSON): unknown[][] {
       result.push(geoJSON.coordinates as unknown[]);
       break;
     case "MultiPolygon":
-      if (!isMulti(geoJSON.coordinates as unknown[][])) {
+      if (geoJSON.coordinates.length > 0 && !isMulti(geoJSON.coordinates as unknown[][])) {
         throw new Error("GeoJSON Error: MultiPolygon is actually not a MultiPolygon");
       }
       result.push(...(geoJSON.coordinates as unknown[][]));

@@ -1,5 +1,6 @@
 /* eslint-disable no-loss-of-precision */
 import { describe, test, expect } from "vite-plus/test";
+import type { GeoJSON } from "geojson";
 import ngeohash from "ngeohash";
 
 import { toGeohashes } from "../src/index.ts";
@@ -461,5 +462,68 @@ describe("Manual tests", () => {
     const geohashes = shapeToGeohashes([13.32165, 52.5125], resolveOptions({ precision: 7 }));
     expect(geohashes).toHaveLength(1);
     expect(geohashes[0]).toBe("u336xps");
+  });
+
+  test("empty geometries and null-geometry Feature return []", () => {
+    expect(toGeohashes({ type: "LineString", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "Polygon", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "Polygon", coordinates: [[]] })).toEqual([]);
+    expect(toGeohashes({ type: "Polygon", coordinates: [[]] }, { hashMode: "envelope" })).toEqual(
+      [],
+    );
+    expect(toGeohashes({ type: "Point", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "MultiLineString", coordinates: [] })).toEqual([]);
+    expect(toGeohashes({ type: "MultiLineString", coordinates: [[]] })).toEqual([]);
+    expect(toGeohashes({ type: "MultiPolygon", coordinates: [] })).toEqual([]);
+    expect(
+      toGeohashes({ type: "Feature", geometry: null, properties: {} } as unknown as GeoJSON),
+    ).toEqual([]);
+  });
+
+  test("unclosed polygon ring matches closed polygon ring", () => {
+    const closed = [
+      [
+        [13.331187, 52.49439],
+        [13.371699, 52.509027],
+        [13.4245712, 52.50401228],
+        [13.41221166, 52.457175],
+        [13.3414871, 52.4504801],
+        [13.331187, 52.49439],
+      ],
+    ];
+    const unclosed = [closed[0].slice(0, -1)];
+    expect(
+      sorted(toGeohashes({ type: "Polygon", coordinates: unclosed }, { precision: 5 })),
+    ).toEqual(sorted(toGeohashes({ type: "Polygon", coordinates: closed }, { precision: 5 })));
+  });
+
+  test("polygon with longitudes outside [-180, 180] wraps cleanly", () => {
+    const shifted = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [185, 10],
+          [186, 10],
+          [186, 11],
+          [185, 11],
+          [185, 10],
+        ],
+      ],
+    };
+    const canonical = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [-175, 10],
+          [-174, 10],
+          [-174, 11],
+          [-175, 11],
+          [-175, 10],
+        ],
+      ],
+    };
+    expect(sorted(toGeohashes(shifted, { precision: 3 }))).toEqual(
+      sorted(toGeohashes(canonical, { precision: 3 })),
+    );
   });
 });

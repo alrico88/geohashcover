@@ -39,6 +39,10 @@ export function shapeToGeohashes(
   options: ResolvedOptions,
   grid: GeohashGrid = createGrid(options.precision),
 ): string[] {
+  if (coordinates.length === 0) {
+    return [];
+  }
+
   if (isPoint(coordinates)) {
     const [lon, lat] = coordinates as Position;
     return [ngeohash.encode(lat, lon, options.precision)];
@@ -76,7 +80,10 @@ function keepCell(coverage: number, { hashMode, minIntersect }: ResolvedOptions)
 }
 
 function envelopeCells(coordinates: unknown[], grid: GeohashGrid, add: CellVisitor): void {
-  const positions = (isLine(coordinates) ? coordinates : coordinates[0]) as Position[];
+  const positions = (isLine(coordinates) ? coordinates : coordinates[0]) as Position[] | undefined;
+  if (!positions || positions.length === 0) {
+    return;
+  }
 
   const [minLon, maxLon] = calcDomain(positions, "0");
   const [minLat, maxLat] = calcDomain(positions, "1");
