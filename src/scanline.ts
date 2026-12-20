@@ -1,6 +1,6 @@
 import { calcDomain } from "math-helper-functions";
 
-import { columnAt, gridX, gridY, rowAt } from "./grid.js";
+import { columnAt, gridX, gridY, rowAt, wrapColumn } from "./grid.js";
 import type { GeohashGrid } from "./grid.js";
 
 export type Position = [number, number];
@@ -123,8 +123,6 @@ export function polygonCoverage(
   const rowCount = Math.ceil(maxY) - row0;
   const rows: RowDeltas[] = Array.from({ length: rowCount }, () => new Map());
 
-  const colCount = grid.maxColumn + 1;
-
   local.forEach((ring, index) => {
     // Exterior and holes must wind in opposite directions so holes subtract.
     const wanted = index === 0 ? 1 : -1;
@@ -161,9 +159,7 @@ export function polygonCoverage(
       // Between two recorded deltas the running sum, and so the coverage, is constant.
       const end = Math.min(columns, k + 1 < keys.length ? keys[k + 1] : keys[k] + 1);
       for (let c = keys[k]; c < end; c++) {
-        const rawCol = column0 + c;
-        const wrappedCol = ((rawCol % colCount) + colCount) % colCount;
-        visit(wrappedCol, rawRow, coverage >= 1 - EPSILON ? 1 : coverage);
+        visit(wrapColumn(grid, column0 + c), rawRow, coverage >= 1 - EPSILON ? 1 : coverage);
       }
     }
   }
@@ -183,7 +179,6 @@ export function lineCells(line: Position[], grid: GeohashGrid, visit: CellVisito
   if (line.length === 0) {
     return;
   }
-  const colCount = grid.maxColumn + 1;
   // A single-position line is treated as a zero-length segment.
   const segments = Math.max(1, line.length - 1);
   for (let i = 0; i < segments; i++) {
@@ -201,9 +196,9 @@ export function lineCells(line: Position[], grid: GeohashGrid, visit: CellVisito
         xa = ax + (bx - ax) * ta;
         xb = ax + (bx - ax) * tb;
       }
-      const [colLo, colHi] = span(Math.min(xa, xb), Math.max(xa, xb), (x) => columnAt(grid, x));
+      const [colLo, colHi] = span(Math.min(xa, xb), Math.max(xa, xb), columnAt);
       for (let c = colLo; c <= colHi; c++) {
-        visit(((c % colCount) + colCount) % colCount, r);
+        visit(wrapColumn(grid, c), r);
       }
     }
   }

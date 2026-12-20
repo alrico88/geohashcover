@@ -580,4 +580,58 @@ describe("Manual tests", () => {
     });
     expect(visited).toEqual([]);
   });
+
+  test("vertical and horizontal lines with longitudes outside [-180, 180] wrap consistently in intersect and envelope modes", () => {
+    const shiftedVertical = {
+      type: "LineString" as const,
+      coordinates: [
+        [181, 0],
+        [181, 1],
+      ],
+    };
+    const canonicalVertical = {
+      type: "LineString" as const,
+      coordinates: [
+        [-179, 0],
+        [-179, 1],
+      ],
+    };
+    expect(toGeohashes(shiftedVertical, { precision: 3 })).toEqual(["800"]);
+    expect(toGeohashes(shiftedVertical, { precision: 3 })).toEqual(
+      toGeohashes(canonicalVertical, { precision: 3 }),
+    );
+    expect(sorted(toGeohashes(shiftedVertical, { precision: 3, hashMode: "envelope" }))).toEqual(
+      sorted(toGeohashes(canonicalVertical, { precision: 3, hashMode: "envelope" })),
+    );
+
+    const shiftedHorizontal = {
+      type: "LineString" as const,
+      coordinates: [
+        [181, 0],
+        [182, 0],
+      ],
+    };
+    const canonicalHorizontal = {
+      type: "LineString" as const,
+      coordinates: [
+        [-179, 0],
+        [-178, 0],
+      ],
+    };
+    expect(sorted(toGeohashes(shiftedHorizontal, { precision: 3 }))).toEqual(
+      sorted(toGeohashes(canonicalHorizontal, { precision: 3 })),
+    );
+    expect(sorted(toGeohashes(shiftedHorizontal, { precision: 3, hashMode: "envelope" }))).toEqual(
+      sorted(toGeohashes(canonicalHorizontal, { precision: 3, hashMode: "envelope" })),
+    );
+
+    const westBoundary = {
+      type: "LineString" as const,
+      coordinates: [
+        [-180, 0],
+        [-180, 1],
+      ],
+    };
+    expect(toGeohashes(westBoundary, { precision: 3 })).toEqual(["800"]);
+  });
 });

@@ -2,7 +2,7 @@ import { calcDomain } from "math-helper-functions";
 import ngeohash from "ngeohash";
 
 import { isPoint, isLine } from "./geo.js";
-import { cellHash, columnAt, createGrid, gridX, gridY, rowAt } from "./grid.js";
+import { cellHash, columnAt, createGrid, gridX, gridY, rowAt, wrapColumn } from "./grid.js";
 import type { GeohashGrid } from "./grid.js";
 import { lineCells, polygonCoverage } from "./scanline.js";
 import type { CellVisitor, Position } from "./scanline.js";
@@ -88,11 +88,12 @@ function envelopeCells(coordinates: unknown[], grid: GeohashGrid, add: CellVisit
   const [minLon, maxLon] = calcDomain(positions, "0");
   const [minLat, maxLat] = calcDomain(positions, "1");
 
-  const columnEnd = columnAt(grid, gridX(grid, maxLon));
+  const colStart = columnAt(gridX(grid, minLon));
+  const colEnd = Math.min(columnAt(gridX(grid, maxLon)), colStart + grid.maxColumn);
   const rowEnd = rowAt(grid, gridY(grid, maxLat));
   for (let row = rowAt(grid, gridY(grid, minLat)); row <= rowEnd; row++) {
-    for (let column = columnAt(grid, gridX(grid, minLon)); column <= columnEnd; column++) {
-      add(column, row);
+    for (let column = colStart; column <= colEnd; column++) {
+      add(wrapColumn(grid, column), row);
     }
   }
 }
