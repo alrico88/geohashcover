@@ -40,5 +40,5 @@ jobs:
       - name: Run tests with coverage
         run: bun run coverage
 
-      - name: Build (ESM + CJS)
+      - name: Build and validate package (ESM + CJS, publint, attw)
         run: bun run build

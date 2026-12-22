@@ -121,4 +121,22 @@ describe("Test GeoJSON parsing errors", () => {
       "MultiPolygon is actually not a MultiPolygon",
     );
   });
+
+  test("Null or non-object GeoJSON throws", () => {
+    expect(() => extractCoordinatesFromGeoJSON(null as unknown as GeoJSON)).toThrowError(
+      "missing type property",
+    );
+  });
+
+  test("FeatureCollection missing features array throws", () => {
+    expect(() =>
+      extractCoordinatesFromGeoJSON({ type: "FeatureCollection" } as unknown as GeoJSON),
+    ).toThrowError("missing features array");
+  });
+
+  test("GeometryCollection missing geometries array throws", () => {
+    expect(() =>
+      extractCoordinatesFromGeoJSON({ type: "GeometryCollection" } as unknown as GeoJSON),
+    ).toThrowError("missing geometries array");
+  });
 });

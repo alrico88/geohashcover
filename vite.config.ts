@@ -18,6 +18,13 @@ export default defineConfig({
     dts: {
       generator: "tsgo",
     },
+    deps: {
+      onlyBundle: false,
+    },
+    publint: true,
+    attw: {
+      profile: "strict",
+    },
     clean: true,
   },
   test: {
