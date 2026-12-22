@@ -192,7 +192,11 @@ export function polygonCoverage(
   const maxY = gridY(grid, maxLat);
 
   const column0 = Math.floor(minX);
-  const columns = Math.ceil(maxX) - column0;
+  const colEnd = Math.ceil(maxX);
+  if (!Number.isSafeInteger(column0) || !Number.isSafeInteger(colEnd)) {
+    return;
+  }
+  const columns = colEnd - column0;
   const row0 = Math.max(0, Math.floor(minY));
   const rowEnd = Math.min(grid.maxRow + 1, Math.ceil(maxY));
   const rowCount = rowEnd - row0;
@@ -240,9 +244,17 @@ export function polygonCoverage(
       }
       // Between two recorded deltas the running sum, and so the coverage, is constant.
       const end = Math.min(columns, k + 1 < keys.length ? keys[k + 1] : keys[k] + 1);
+      const runLen = Math.min(end - keys[k], grid.colCount);
+      if (runLen <= 0) {
+        continue;
+      }
       const normalized = coverage >= 1 - EPSILON ? 1 : coverage;
-      for (let c = keys[k]; c < end; c++) {
-        visit(wrapColumn(grid, column0 + c), rawRow, normalized);
+      let col = wrapColumn(grid, column0 + keys[k]);
+      for (let i = 0; i < runLen; i++) {
+        visit(col, rawRow, normalized);
+        if (++col === grid.colCount) {
+          col = 0;
+        }
       }
     }
   }

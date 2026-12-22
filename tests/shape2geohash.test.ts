@@ -858,6 +858,40 @@ describe("Manual tests", () => {
     expect(toGeohashes({ type: "Point", coordinates: [Number.NaN, 0] }, { precision: 3 })).toEqual(
       [],
     );
+    expect(
+      toGeohashes(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, 1],
+              [1e18, 1],
+              [1e18, 2],
+              [0, 2],
+              [0, 1],
+            ],
+          ],
+        },
+        { precision: 1, hashMode: "insideOnly" },
+      ),
+    ).toEqual([]);
+    expect(
+      toGeohashes(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [1e18, 1],
+              [1e18 + 256, 1],
+              [1e18 + 256, 2],
+              [1e18, 2],
+              [1e18, 1],
+            ],
+          ],
+        },
+        { precision: 1 },
+      ),
+    ).toEqual([]);
   });
 
   test("points just past cell boundaries match ngeohash precision", () => {
