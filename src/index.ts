@@ -1,6 +1,6 @@
 import type { GeoJSON } from "geojson";
 
-import { resolveOptions, shapeToGeohashes } from "./core.js";
+import { collectShapeGeohashes, resolveOptions, shapeToGeohashes } from "./core.js";
 import { extractCoordinatesFromGeoJSON } from "./geo.js";
 import { createGrid } from "./grid.js";
 import type { Shape2geohashOptions } from "./types.js";
@@ -34,12 +34,20 @@ export function toGeohashes(shapes: GeoJSON, options: Shape2geohashOptions = {})
   const grid = createGrid(opts.precision);
 
   const allShapes = extractCoordinatesFromGeoJSON(shapes);
+  if (allShapes.length === 0) {
+    return [];
+  }
+  if (allShapes.length === 1) {
+    return shapeToGeohashes(allShapes[0], opts, grid);
+  }
+
   const allGeohashes = new Set<string>();
+  const add = (gh: string): void => {
+    allGeohashes.add(gh);
+  };
 
   for (const shape of allShapes) {
-    for (const gh of shapeToGeohashes(shape, opts, grid)) {
-      allGeohashes.add(gh);
-    }
+    collectShapeGeohashes(shape, opts, grid, add);
   }
 
   return Array.from(allGeohashes);

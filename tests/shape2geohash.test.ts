@@ -655,5 +655,251 @@ describe("Manual tests", () => {
     expect(toGeohashes({ type: "Point", coordinates: [-540, 0] }, { precision: 3 })).toEqual(
       toGeohashes({ type: "Point", coordinates: [-180, 0] }, { precision: 3 }),
     );
+    expect(toGeohashes({ type: "Point", coordinates: [180, 0] }, { precision: 3 })).toEqual([
+      ngeohash.encode(0, 180, 3),
+    ]);
+    expect(toGeohashes({ type: "Point", coordinates: [180, 0] }, { precision: 3 })).toEqual(
+      toGeohashes({ type: "LineString", coordinates: [[180, 0]] }, { precision: 3 }),
+    );
+    expect(toGeohashes({ type: "Point", coordinates: [540, 0] }, { precision: 3 })).toEqual(
+      toGeohashes({ type: "Point", coordinates: [180, 0] }, { precision: 3 }),
+    );
+  });
+
+  test("exact geohash cell envelope returns only that cell", () => {
+    const testGeohash = "u336x";
+    const bbox = ngeohash.decode_bbox(testGeohash);
+    const geohashes = toGeohashes(
+      { type: "Polygon", coordinates: bboxToCoordinates(bbox) },
+      { precision: testGeohash.length, hashMode: "envelope" },
+    );
+    expect(geohashes).toEqual([testGeohash]);
+  });
+
+  test("polygon and line wider than 360° deduplicate cleanly", () => {
+    const widePoly = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [-200, 0],
+          [200, 0],
+          [200, 10],
+          [-200, 10],
+          [-200, 0],
+        ],
+      ],
+    };
+    const polyHashes = toGeohashes(widePoly, { precision: 1 });
+    expectNoDuplicates(polyHashes);
+    expect(polyHashes).toHaveLength(8);
+
+    const wideLine = {
+      type: "LineString" as const,
+      coordinates: [
+        [-200, 5],
+        [200, 5],
+      ],
+    };
+    const lineHashes = toGeohashes(wideLine, { precision: 1 });
+    expectNoDuplicates(lineHashes);
+    expect(lineHashes).toHaveLength(8);
+  });
+
+  test("polygon completely outside latitude bounds returns []", () => {
+    const outOfBounds = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [0, 91],
+          [1, 91],
+          [1, 95],
+          [0, 95],
+          [0, 91],
+        ],
+      ],
+    };
+    expect(toGeohashes(outOfBounds, { precision: 12 })).toEqual([]);
+  });
+
+  test("overlapping holes do not invert coverage back to filled", () => {
+    const cell = ngeohash.decode_bbox("s000");
+    const [minLat, minLon, maxLat, maxLon] = cell;
+    const poly = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [minLon - 1, minLat - 1],
+          [maxLon + 1, minLat - 1],
+          [maxLon + 1, maxLat + 1],
+          [minLon - 1, maxLat + 1],
+          [minLon - 1, minLat - 1],
+        ],
+        // Two identical overlapping holes covering cell s000
+        [
+          [minLon, minLat],
+          [minLon, maxLat],
+          [maxLon, maxLat],
+          [maxLon, minLat],
+          [minLon, minLat],
+        ],
+        [
+          [minLon, minLat],
+          [minLon, maxLat],
+          [maxLon, maxLat],
+          [maxLon, minLat],
+          [minLon, minLat],
+        ],
+      ],
+    };
+    expect(toGeohashes(poly, { precision: 4 })).not.toContain("s000");
+  });
+
+  test("tiny polygon at precision 12 preserves signed area accuracy", () => {
+    const lon = 13.32165;
+    const lat = 52.5125;
+    const eps = 1e-7;
+    const tiny = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [lon, lat],
+          [lon + eps, lat],
+          [lon + eps, lat + eps],
+          [lon, lat + eps],
+          [lon, lat],
+        ],
+      ],
+    };
+    const hashes = toGeohashes(tiny, { precision: 12 });
+    expect(hashes.length).toBeGreaterThan(0);
+    expect(hashes).toContain(ngeohash.encode(lat + eps / 2, lon + eps / 2, 12));
+  });
+
+  test("polygon ignores rings with fewer than 3 vertices without allocating rows", () => {
+    expect(
+      toGeohashes(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, 0],
+              [1, 0],
+            ],
+          ],
+        },
+        { precision: 3 },
+      ),
+    ).toEqual([]);
+    expect(
+      toGeohashes(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, -90],
+              [0, 90],
+            ],
+          ],
+        },
+        { precision: 12 },
+      ),
+    ).toEqual([]);
+  });
+
+  test("extreme or non-finite coordinates terminate cleanly without infinite loops", () => {
+    expect(
+      toGeohashes(
+        {
+          type: "LineString",
+          coordinates: [
+            [-Infinity, 0],
+            [0, 0],
+          ],
+        },
+        { precision: 3 },
+      ),
+    ).toEqual([]);
+    expect(
+      toGeohashes(
+        {
+          type: "LineString",
+          coordinates: [
+            [1e18, 0],
+            [1e18 + 1000, 0],
+          ],
+        },
+        { precision: 1 },
+      ),
+    ).toHaveLength(8);
+    expect(
+      toGeohashes(
+        {
+          type: "LineString",
+          coordinates: [
+            [1e18, 0],
+            [1e18 + 1000, 0],
+          ],
+        },
+        { precision: 1, hashMode: "envelope" },
+      ),
+    ).toHaveLength(8);
+    expect(
+      toGeohashes(
+        {
+          type: "LineString",
+          coordinates: [
+            [-Infinity, 0],
+            [0, 0],
+          ],
+        },
+        { precision: 1, hashMode: "envelope" },
+      ),
+    ).toEqual([]);
+    expect(toGeohashes({ type: "Point", coordinates: [Number.NaN, 0] }, { precision: 3 })).toEqual(
+      [],
+    );
+    expect(
+      toGeohashes(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, 1],
+              [1e18, 1],
+              [1e18, 2],
+              [0, 2],
+              [0, 1],
+            ],
+          ],
+        },
+        { precision: 1, hashMode: "insideOnly" },
+      ),
+    ).toEqual([]);
+    expect(
+      toGeohashes(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [1e18, 1],
+              [1e18 + 256, 1],
+              [1e18 + 256, 2],
+              [1e18, 2],
+              [1e18, 1],
+            ],
+          ],
+        },
+        { precision: 1 },
+      ),
+    ).toEqual([]);
+  });
+
+  test("points just past cell boundaries match ngeohash precision", () => {
+    expect(
+      toGeohashes({ type: "Point", coordinates: [0, 45.00000000000001] }, { precision: 1 }),
+    ).toEqual([ngeohash.encode(45.00000000000001, 0, 1)]);
+    expect(toGeohashes({ type: "Point", coordinates: [1e-16, 1e-16] }, { precision: 1 })).toEqual([
+      ngeohash.encode(1e-16, 1e-16, 1),
+    ]);
   });
 });

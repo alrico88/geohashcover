@@ -62,10 +62,10 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "math-helper-functions": "^4.0.0",
-    "ngeohash": "^0.6.3"
+    "ngeohash": "^0.6.4"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
     "@turf/area": "^7.4.0",
     "@turf/bbox-polygon": "^7.4.0",
     "@turf/helpers": "^7.4.0",
@@ -75,6 +75,7 @@
     "@types/node": "^25.6.2",
     "@vitest/coverage-v8": "5.1.2",
     "bumpp": "^11.1.0",
+    "publint": "^0.3.25",
     "typescript": "^7.1.2",
     "vite-plus": "1.11.1",
     "vitest": "5.1.2"
